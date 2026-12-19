@@ -21,6 +21,7 @@
         <span id="overlayUrlChip" class="url-chip"></span>
         <button type="button" id="copyOverlayBtn" class="btn-sm">오버레이 URL 복사</button>
         <a id="openOverlayLink" class="btn-link btn-sm" href="/overlay" target="_blank" rel="noopener">오버레이 열기</a>
+        <button type="button" id="shutdownBtn" class="btn-sm" style="display:none;">서버 종료</button>
       </div>
     </header>
 
@@ -138,6 +139,7 @@
       const connText = document.getElementById('connText');
       const overlayUrlChip = document.getElementById('overlayUrlChip');
       const copyOverlayBtn = document.getElementById('copyOverlayBtn');
+      const shutdownBtn = document.getElementById('shutdownBtn');
 
       const statusPill = document.getElementById('statusPill');
       const timerDigits = document.getElementById('timerDigits');
@@ -248,6 +250,32 @@
       });
 
       setInterval(renderClock, 100);
+
+      // Optional shutdown button (shown only in portable standalone mode)
+      if (shutdownBtn) {
+        fetch('/health', { cache: 'no-store' })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((info) => {
+            if (info && info.canShutdown) {
+              shutdownBtn.style.display = 'inline-flex';
+            }
+          })
+          .catch(() => {});
+
+        shutdownBtn.addEventListener('click', async () => {
+          const ok = window.confirm(
+            '타이머 서버를 종료할까요?\nOBS 오버레이 연결도 함께 종료됩니다.'
+          );
+          if (!ok) return;
+          try {
+            await fetch('/api/shutdown', { method: 'POST' });
+            showToast('서버를 종료했습니다. 이 창을 닫아도 됩니다.');
+            shutdownBtn.disabled = true;
+          } catch {
+            showToast('서버 종료 요청에 실패했습니다.');
+          }
+        });
+      }
 
       // Copy overlay URL
       copyOverlayBtn.addEventListener('click', async () => {

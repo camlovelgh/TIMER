@@ -9,6 +9,17 @@ const { TimerStore } = require('./lib/timerStore');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DEFAULT_STATE_FILE = path.join(__dirname, 'data', 'state.json');
 
+let sea = null;
+try {
+  sea = require('node:sea');
+} catch {
+  sea = null;
+}
+
+function isSeaRuntime() {
+  return Boolean(sea && typeof sea.isSea === 'function' && sea.isSea());
+}
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -29,9 +40,26 @@ const ROUTES = {
   '/styles.css': 'styles.css',
 };
 
-function serveFile(res, filename) {
-  const filePath = path.join(PUBLIC_DIR, filename);
+function serveFile(res, filename, publicDir = PUBLIC_DIR) {
   const ext = path.extname(filename).toLowerCase();
+  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+
+  if (isSeaRuntime()) {
+    try {
+      const rawAsset = sea.getRawAsset(`public/${filename}`);
+      const content = Buffer.from(rawAsset);
+      res.writeHead(200, {
+        'Content-Type': contentType,
+        'Cache-Control': 'no-store',
+      });
+      res.end(content);
+      return;
+    } catch {
+      // Fallback to disk if asset key is not embedded
+    }
+  }
+
+  const filePath = path.join(publicDir, filename);
   fs.readFile(filePath, (err, content) => {
     if (err) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -39,7 +67,7 @@ function serveFile(res, filename) {
       return;
     }
     res.writeHead(200, {
-      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+      'Content-Type': contentType,
       'Cache-Control': 'no-store',
     });
     res.end(content);
@@ -50,6 +78,8 @@ function createTimerServer({
   port = Number(process.env.PORT) || 3456,
   host = process.env.HOST || '127.0.0.1',
   stateFilePath = DEFAULT_STATE_FILE,
+  publicDir = PUBLIC_DIR,
+  onShutdownRequest = null,
 } = {}) {
   const store = new TimerStore(stateFilePath);
 
@@ -71,12 +101,32 @@ function createTimerServer({
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store',
       });
+      res.end(
+        JSON.stringify({
+          ok: true,
+          app: 'obs-live-commerce-timer',
+          canShutdown: typeof onShutdownRequest === 'function',
+        })
+      );
+      return;
+    }
+
+    if (
+      req.method === 'POST' &&
+      reqPath === '/api/shutdown' &&
+      typeof onShutdownRequest === 'function'
+    ) {
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
       res.end(JSON.stringify({ ok: true }));
+      setTimeout(() => onShutdownRequest(), 50);
       return;
     }
 
     if (req.method === 'GET' && ROUTES[reqPath]) {
-      serveFile(res, ROUTES[reqPath]);
+      serveFile(res, ROUTES[reqPath], publicDir);
       return;
     }
 
@@ -179,6 +229,9 @@ function createTimerServer({
     wss.close();
     return new Promise((resolve) => {
       server.close(() => resolve());
+      if (typeof server.closeAllConnections === 'function') {
+        server.closeAllConnections();
+      }
     });
   }
 
@@ -217,4 +270,4 @@ if (require.main === module) {
   process.on('SIGTERM', shutdown);
 }
 
-module.exports = { createTimerServer };
+module.exports = { createTimerServer, isSeaRuntime };
