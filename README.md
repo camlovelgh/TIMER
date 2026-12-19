@@ -102,6 +102,12 @@ TIMER/
 
 ## 테스트 실행
 
+Windows에서는 프로젝트 폴더의 `run-tests.bat`을 더블 클릭하면 테스트를 실행하고 결과 창을 유지합니다.
+
+명령줄을 사용할 경우:
+
 ```bash
 node --test test/server.test.js
 ```
+
+또는 `npm test`를 실행할 수 있습니다.
