@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OBS Timer Overlay</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: transparent !important;
+      overflow: hidden;
+      font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .overlay-root {
+      box-sizing: border-box;
+      width: 100%;
+      height: 100%;
+      padding: 24px 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      user-select: none;
+    }
+
+    .overlay-label {
+      font-weight: 700;
+      line-height: 1.25;
+      margin-bottom: 0.18em;
+      letter-spacing: -0.01em;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.75);
+      word-break: keep-all;
+    }
+
+    .overlay-time {
+      font-weight: 800;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.55), 0 2px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    .overlay-root.is-finished .overlay-time {
+      animation: finishPulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes finishPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+  </style>
+</head>
+<body>
+  <main id="overlayRoot" class="overlay-root">
+    <div id="overlayLabel" class="overlay-label"></div>
+    <div id="overlayTime" class="overlay-time">05:00</div>
+  </main>
+
+  <script src="/shared.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const rootEl = document.getElementById('overlayRoot');
+      const labelEl = document.getElementById('overlayLabel');
+      const timeEl = document.getElementById('overlayTime');
+
+      let latestState = null;
+      let clockOffsetMs = 0;
+
+      function render() {
+        if (!latestState) return;
+        const remainingMs = TimerShared.computeRemainingMs(latestState, clockOffsetMs);
+        timeEl.textContent = TimerShared.formatRemaining(remainingMs);
+        rootEl.classList.toggle('is-finished', latestState.status === 'finished' || remainingMs === 0);
+      }
+
+      TimerShared.createTimerClient({
+        onState(state, offset) {
+          latestState = state;
+          clockOffsetMs = offset;
+          TimerShared.applyOverlayStyle(rootEl, labelEl, timeEl, state.style, 1);
+          render();
+        },
+      });
+
+      setInterval(render, 100);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OBS 라이브 커머스 타이머 설정</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <div class="header-title">
+        <h1>OBS 라이브 커머스 타이머</h1>
+        <span id="connBadge" class="conn-badge">
+          <span class="conn-dot"></span>
+          <span id="connText">연결 중...</span>
+        </span>
+      </div>
+
+      <div class="header-actions">
+        <span id="overlayUrlChip" class="url-chip"></span>
+        <button type="button" id="copyOverlayBtn" class="btn-sm">오버레이 URL 복사</button>
+        <a id="openOverlayLink" class="btn-link btn-sm" href="/overlay" target="_blank" rel="noopener">오버레이 열기</a>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Left: Timer Control -->
+      <section class="card">
+        <h2 class="card-title">타이머 제어</h2>
+
+        <div class="timer-readout">
+          <div id="statusPill" class="status-pill">대기 중</div>
+          <div id="timerDigits" class="timer-digits">05:00</div>
+        </div>
+
+        <div class="control-row">
+          <button type="button" id="startPauseBtn" class="btn-primary">시작</button>
+          <button type="button" id="resetBtn">초기화</button>
+        </div>
+
+        <div class="quick-add-row">
+          <button type="button" id="add1mBtn">+1분</button>
+          <button type="button" id="add5mBtn">+5분</button>
+        </div>
+
+        <span class="section-label">프리셋</span>
+        <div class="preset-grid">
+          <button type="button" class="preset-btn" data-minutes="3">3분</button>
+          <button type="button" class="preset-btn" data-minutes="5">5분</button>
+          <button type="button" class="preset-btn" data-minutes="10">10분</button>
+          <button type="button" class="preset-btn" data-minutes="30">30분</button>
+          <button type="button" class="preset-btn" data-minutes="60">1시간</button>
+        </div>
+
+        <span class="section-label">직접 시간 입력</span>
+        <form id="customTimeForm" class="custom-time-form">
+          <div class="field-mini">
+            <label for="inputHours">시</label>
+            <input type="number" id="inputHours" min="0" max="23" value="0" />
+          </div>
+          <div class="field-mini">
+            <label for="inputMinutes">분</label>
+            <input type="number" id="inputMinutes" min="0" max="59" value="5" />
+          </div>
+          <div class="field-mini">
+            <label for="inputSeconds">초</label>
+            <input type="number" id="inputSeconds" min="0" max="59" value="0" />
+          </div>
+          <button type="submit" class="btn-primary">적용</button>
+        </form>
+      </section>
+
+      <!-- Right: Style & Preview -->
+      <section class="card">
+        <div class="card-title">
+          <span>오버레이 미리보기 & 스타일</span>
+          <div class="preview-toolbar">
+            <button type="button" class="bg-chip active" data-bg="bg-checker">투명</button>
+            <button type="button" class="bg-chip" data-bg="bg-dark">어두움</button>
+            <button type="button" class="bg-chip" data-bg="bg-light">밝음</button>
+          </div>
+        </div>
+
+        <div id="previewStage" class="preview-stage bg-checker">
+          <div id="previewLabel" class="preview-label">타임특가 종료까지</div>
+          <div id="previewTime" class="preview-time">05:00</div>
+        </div>
+
+        <div class="form-group">
+          <label class="section-label" for="labelInput">라벨 문구 (비우면 숨김)</label>
+          <input type="text" id="labelInput" maxlength="80" placeholder="예: 타임특가 종료까지" />
+        </div>
+
+        <div class="form-group">
+          <label class="section-label" for="fontSizeRange">글자 크기</label>
+          <div class="range-row">
+            <input type="range" id="fontSizeRange" min="24" max="220" step="2" value="96" />
+            <span id="fontSizeValue" class="range-value">96px</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="section-label" for="colorPicker">글자 색상</label>
+          <div class="color-row">
+            <input type="color" id="colorPicker" class="color-picker" value="#FFFFFF" />
+            <span id="colorHex" class="color-hex">#FFFFFF</span>
+            <div class="swatches">
+              <button type="button" class="swatch" data-color="#FFFFFF" style="background:#FFFFFF" title="화이트"></button>
+              <button type="button" class="swatch" data-color="#FFE14D" style="background:#FFE14D" title="골드 옐로우"></button>
+              <button type="button" class="swatch" data-color="#FF4D4F" style="background:#FF4D4F" title="레드"></button>
+              <button type="button" class="swatch" data-color="#34D399" style="background:#34D399" title="민트"></button>
+              <button type="button" class="swatch" data-color="#111827" style="background:#111827" title="다크"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <span class="section-label">정렬</span>
+          <div class="align-group">
+            <button type="button" class="align-btn" data-align="left">좌측</button>
+            <button type="button" class="align-btn active" data-align="center">가운데</button>
+            <button type="button" class="align-btn" data-align="right">우측</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="/shared.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const connBadge = document.getElementById('connBadge');
+      const connText = document.getElementById('connText');
+      const overlayUrlChip = document.getElementById('overlayUrlChip');
+      const copyOverlayBtn = document.getElementById('copyOverlayBtn');
+
+      const statusPill = document.getElementById('statusPill');
+      const timerDigits = document.getElementById('timerDigits');
+      const startPauseBtn = document.getElementById('startPauseBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const add1mBtn = document.getElementById('add1mBtn');
+      const add5mBtn = document.getElementById('add5mBtn');
+
+      const customTimeForm = document.getElementById('customTimeForm');
+      const inputHours = document.getElementById('inputHours');
+      const inputMinutes = document.getElementById('inputMinutes');
+      const inputSeconds = document.getElementById('inputSeconds');
+
+      const previewStage = document.getElementById('previewStage');
+      const previewLabel = document.getElementById('previewLabel');
+      const previewTime = document.getElementById('previewTime');
+
+      const labelInput = document.getElementById('labelInput');
+      const fontSizeRange = document.getElementById('fontSizeRange');
+      const fontSizeValue = document.getElementById('fontSizeValue');
+      const colorPicker = document.getElementById('colorPicker');
+      const colorHex = document.getElementById('colorHex');
+      const alignButtons = Array.from(document.querySelectorAll('.align-btn'));
+      const toastEl = document.getElementById('toast');
+
+      const overlayUrl = `${window.location.origin}/overlay`;
+      overlayUrlChip.textContent = overlayUrl;
+
+      let latestState = null;
+      let clockOffsetMs = 0;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+      }
+
+      const STATUS_LABELS = {
+        idle: '대기 중',
+        running: '진행 중',
+        paused: '일시정지',
+        finished: '종료',
+      };
+
+      function syncStyleInputs(style) {
+        if (!style) return;
+        if (document.activeElement !== labelInput) {
+          labelInput.value = style.label || '';
+        }
+        fontSizeRange.value = String(style.fontSize || 96);
+        fontSizeValue.textContent = `${style.fontSize || 96}px`;
+        colorPicker.value = (style.color || '#FFFFFF').toLowerCase();
+        colorHex.textContent = (style.color || '#FFFFFF').toUpperCase();
+
+        alignButtons.forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.align === (style.align || 'center'));
+        });
+
+        // Scale preview font slightly so large OBS sizes fit cleanly inside the 190px box
+        TimerShared.applyOverlayStyle(previewStage, previewLabel, previewTime, style, 0.58);
+      }
+
+      function renderClock() {
+        if (!latestState) return;
+        const remainingMs = TimerShared.computeRemainingMs(latestState, clockOffsetMs);
+        const formatted = TimerShared.formatRemaining(remainingMs);
+        timerDigits.textContent = formatted;
+        previewTime.textContent = formatted;
+
+        const effectiveStatus =
+          latestState.status === 'running' && remainingMs === 0
+            ? 'finished'
+            : latestState.status;
+
+        statusPill.textContent = STATUS_LABELS[effectiveStatus] || '대기 중';
+        statusPill.className = `status-pill ${effectiveStatus}`;
+
+        if (effectiveStatus === 'running') {
+          startPauseBtn.textContent = '일시정지';
+          startPauseBtn.className = 'btn-warning';
+        } else {
+          startPauseBtn.textContent = effectiveStatus === 'paused' ? '재개' : '시작';
+          startPauseBtn.className = 'btn-primary';
+        }
+      }
+
+      const client = TimerShared.createTimerClient({
+        onStatus(status) {
+          connBadge.classList.remove('is-connected', 'is-disconnected');
+          if (status === 'connected') {
+            connBadge.classList.add('is-connected');
+            connText.textContent = '서버 연결됨';
+          } else if (status === 'disconnected') {
+            connBadge.classList.add('is-disconnected');
+            connText.textContent = '재연결 중...';
+          } else {
+            connText.textContent = '연결 중...';
+          }
+        },
+        onState(state, offset) {
+          latestState = state;
+          clockOffsetMs = offset;
+          syncStyleInputs(state.style);
+          renderClock();
+        },
+      });
+
+      setInterval(renderClock, 100);
+
+      // Copy overlay URL
+      copyOverlayBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(overlayUrl);
+          showToast('OBS 오버레이 주소를 복사했습니다.');
+        } catch {
+          showToast(overlayUrl);
+        }
+      });
+
+      // Timer controls
+      startPauseBtn.addEventListener('click', () => {
+        if (!latestState) return;
+        if (latestState.status === 'running') {
+          client.send({ type: 'pause' });
+        } else {
+          client.send({ type: 'start' });
+        }
+      });
+
+      resetBtn.addEventListener('click', () => {
+        client.send({ type: 'reset' });
+      });
+
+      add1mBtn.addEventListener('click', () => {
+        client.send({ type: 'addTime', deltaMs: 60 * 1000 });
+      });
+
+      add5mBtn.addEventListener('click', () => {
+        client.send({ type: 'addTime', deltaMs: 5 * 60 * 1000 });
+      });
+
+      // Presets
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const minutes = Number(btn.dataset.minutes);
+          if (!Number.isFinite(minutes)) return;
+          client.send({ type: 'setDuration', durationMs: minutes * 60 * 1000 });
+          const h = Math.floor(minutes / 60);
+          const m = minutes % 60;
+          inputHours.value = String(h);
+          inputMinutes.value = String(m);
+          inputSeconds.value = '0';
+        });
+      });
+
+      // Custom time input
+      customTimeForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const h = Math.max(0, parseInt(inputHours.value, 10) || 0);
+        const m = Math.max(0, parseInt(inputMinutes.value, 10) || 0);
+        const s = Math.max(0, parseInt(inputSeconds.value, 10) || 0);
+        const totalMs = (h * 3600 + m * 60 + s) * 1000;
+        client.send({ type: 'setDuration', durationMs: totalMs });
+        showToast('타이머 시간을 적용했습니다.');
+      });
+
+      // Style controls (instant sync)
+      function sendStyle(partial) {
+        client.send({ type: 'updateStyle', style: partial });
+      }
+
+      labelInput.addEventListener('input', () => {
+        sendStyle({ label: labelInput.value });
+      });
+
+      fontSizeRange.addEventListener('input', () => {
+        const size = Number(fontSizeRange.value);
+        fontSizeValue.textContent = `${size}px`;
+        sendStyle({ fontSize: size });
+      });
+
+      colorPicker.addEventListener('input', () => {
+        const hex = colorPicker.value.toUpperCase();
+        colorHex.textContent = hex;
+        sendStyle({ color: hex });
+      });
+
+      document.querySelectorAll('.swatch').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const hex = btn.dataset.color;
+          colorPicker.value = hex.toLowerCase();
+          colorHex.textContent = hex;
+          sendStyle({ color: hex });
+        });
+      });
+
+      alignButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sendStyle({ align: btn.dataset.align });
+        });
+      });
+
+      // Preview background switcher
+      const bgChips = Array.from(document.querySelectorAll('.bg-chip'));
+      bgChips.forEach((chip) => {
+        chip.addEventListener('click', () => {
+          bgChips.forEach((c) => c.classList.remove('active'));
+          chip.classList.add('active');
+          previewStage.classList.remove('bg-checker', 'bg-dark', 'bg-light');
+          previewStage.classList.add(chip.dataset.bg);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

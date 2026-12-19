@@ -1,0 +1,13 @@
+{
+  "name": "obs-live-commerce-timer",
+  "version": "1.0.0",
+  "description": "OBS용 라이브 커머스 카운트다운 타이머 MVP (로컬 HTTP + WebSocket 실시간 동기화)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/server.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
